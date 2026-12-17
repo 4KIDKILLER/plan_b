@@ -23,7 +23,7 @@
     "_active": true,
     "_components": [],
     "_prefab": {
-      "__id__": 34
+      "__id__": 39
     },
     "_lpos": {
       "__type__": "cc.Vec3",
@@ -54,7 +54,7 @@
     },
     "autoReleaseAssets": false,
     "_globals": {
-      "__id__": 35
+      "__id__": 40
     },
     "_id": "7e8d9ac3-b3cf-47a7-ae07-9746f06bae1a"
   },
@@ -78,18 +78,21 @@
       },
       {
         "__id__": 29
+      },
+      {
+        "__id__": 32
       }
     ],
     "_active": true,
     "_components": [
       {
-        "__id__": 31
+        "__id__": 36
       },
       {
-        "__id__": 32
+        "__id__": 37
       },
       {
-        "__id__": 33
+        "__id__": 38
       }
     ],
     "_prefab": null,
@@ -712,6 +715,10 @@
       {
         "__uuid__": "54d0a7df-8f9b-455a-8552-b2dcb81bdf63",
         "__expectedType__": "cc.AnimationClip"
+      },
+      {
+        "__uuid__": "995a4701-d26b-4574-b9a7-77b7daaa4f54",
+        "__expectedType__": "cc.AnimationClip"
       }
     ],
     "_defaultClip": {
@@ -1038,8 +1045,11 @@
       "__uuid__": "870df0bc-8ed1-4fb8-9c16-801e2efff23e",
       "__expectedType__": "cc.Prefab"
     },
-    "laserSolarPrefab": null,
-    "laserType": 0,
+    "laserSolarPrefab": {
+      "__uuid__": "05f55934-bedc-47f0-bd95-0e51e5476adc",
+      "__expectedType__": "cc.Prefab"
+    },
+    "laserType": 1,
     "_id": "fc6AZK/upLqKIl2kwmin+J"
   },
   {
@@ -1055,6 +1065,9 @@
     "_components": [
       {
         "__id__": 30
+      },
+      {
+        "__id__": 31
       }
     ],
     "_prefab": null,
@@ -1108,6 +1121,172 @@
       "y": 0.5
     },
     "_id": "a7nFLbYWlIbLQPB+/WT5nR"
+  },
+  {
+    "__type__": "cc.Animation",
+    "_name": "",
+    "_objFlags": 0,
+    "__editorExtras__": {},
+    "node": {
+      "__id__": 29
+    },
+    "_enabled": true,
+    "__prefab": null,
+    "playOnLoad": false,
+    "_clips": [
+      {
+        "__uuid__": "995a4701-d26b-4574-b9a7-77b7daaa4f54",
+        "__expectedType__": "cc.AnimationClip"
+      }
+    ],
+    "_defaultClip": {
+      "__uuid__": "995a4701-d26b-4574-b9a7-77b7daaa4f54",
+      "__expectedType__": "cc.AnimationClip"
+    },
+    "_id": "a3WmpbhnlBbbgJ+/7v99BV"
+  },
+  {
+    "__type__": "cc.Node",
+    "_name": "scout_flight_01",
+    "_objFlags": 0,
+    "__editorExtras__": {},
+    "_parent": {
+      "__id__": 2
+    },
+    "_children": [],
+    "_active": true,
+    "_components": [
+      {
+        "__id__": 33
+      },
+      {
+        "__id__": 34
+      },
+      {
+        "__id__": 35
+      }
+    ],
+    "_prefab": null,
+    "_lpos": {
+      "__type__": "cc.Vec3",
+      "x": -214.134,
+      "y": 764.292,
+      "z": 0
+    },
+    "_lrot": {
+      "__type__": "cc.Quat",
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "w": 1
+    },
+    "_lscale": {
+      "__type__": "cc.Vec3",
+      "x": 0.5,
+      "y": 0.5,
+      "z": 1
+    },
+    "_mobility": 0,
+    "_layer": 33554432,
+    "_euler": {
+      "__type__": "cc.Vec3",
+      "x": 0,
+      "y": 0,
+      "z": 0
+    },
+    "_id": "424thxdoNH1a0XMzO6DrBI"
+  },
+  {
+    "__type__": "cc.UITransform",
+    "_name": "",
+    "_objFlags": 0,
+    "__editorExtras__": {},
+    "node": {
+      "__id__": 32
+    },
+    "_enabled": true,
+    "__prefab": null,
+    "_contentSize": {
+      "__type__": "cc.Size",
+      "width": 220,
+      "height": 209
+    },
+    "_anchorPoint": {
+      "__type__": "cc.Vec2",
+      "x": 0.5,
+      "y": 0.5
+    },
+    "_id": "03QVF+iihHYa1mlsRGzRU4"
+  },
+  {
+    "__type__": "cc.Sprite",
+    "_name": "",
+    "_objFlags": 0,
+    "__editorExtras__": {},
+    "node": {
+      "__id__": 32
+    },
+    "_enabled": true,
+    "__prefab": null,
+    "_customMaterial": null,
+    "_srcBlendFactor": 2,
+    "_dstBlendFactor": 4,
+    "_color": {
+      "__type__": "cc.Color",
+      "r": 255,
+      "g": 255,
+      "b": 255,
+      "a": 255
+    },
+    "_spriteFrame": {
+      "__uuid__": "01f84614-6f96-449a-98fa-2a4a7c475a7e@f9941",
+      "__expectedType__": "cc.SpriteFrame"
+    },
+    "_type": 0,
+    "_fillType": 0,
+    "_sizeMode": 1,
+    "_fillCenter": {
+      "__type__": "cc.Vec2",
+      "x": 0,
+      "y": 0
+    },
+    "_fillStart": 0,
+    "_fillRange": 0,
+    "_isTrimmedMode": true,
+    "_useGrayscale": false,
+    "_atlas": null,
+    "_id": "36bZBF9F9LnYkScDs51sI7"
+  },
+  {
+    "__type__": "cc.Animation",
+    "_name": "",
+    "_objFlags": 0,
+    "__editorExtras__": {},
+    "node": {
+      "__id__": 32
+    },
+    "_enabled": true,
+    "__prefab": null,
+    "playOnLoad": false,
+    "_clips": [
+      {
+        "__uuid__": "54d0a7df-8f9b-455a-8552-b2dcb81bdf63",
+        "__expectedType__": "cc.AnimationClip"
+      },
+      {
+        "__uuid__": "995a4701-d26b-4574-b9a7-77b7daaa4f54",
+        "__expectedType__": "cc.AnimationClip"
+      },
+      {
+        "__uuid__": "620c79bc-d48c-4965-b0fe-97e9e351fea9",
+        "__expectedType__": "cc.AnimationClip"
+      }
+    ],
+    "_defaultClip": {
+      "__uuid__": "54d0a7df-8f9b-455a-8552-b2dcb81bdf63",
+      "__expectedType__": "cc.AnimationClip"
+    },
+    "_id": "41825/cu9GjaFRU/8Nk316"
   },
   {
     "__type__": "cc.UITransform",
@@ -1188,28 +1367,28 @@
   {
     "__type__": "cc.SceneGlobals",
     "ambient": {
-      "__id__": 36
-    },
-    "shadows": {
-      "__id__": 37
-    },
-    "_skybox": {
-      "__id__": 38
-    },
-    "fog": {
-      "__id__": 39
-    },
-    "octree": {
-      "__id__": 40
-    },
-    "skin": {
       "__id__": 41
     },
-    "lightProbeInfo": {
+    "shadows": {
       "__id__": 42
     },
-    "postSettings": {
+    "_skybox": {
       "__id__": 43
+    },
+    "fog": {
+      "__id__": 44
+    },
+    "octree": {
+      "__id__": 45
+    },
+    "skin": {
+      "__id__": 46
+    },
+    "lightProbeInfo": {
+      "__id__": 47
+    },
+    "postSettings": {
+      "__id__": 48
     },
     "bakedWithStationaryMainLight": false,
     "bakedWithHighpLightmap": false

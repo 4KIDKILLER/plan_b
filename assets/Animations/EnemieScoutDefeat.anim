@@ -1,17 +1,17 @@
 [
   {
     "__type__": "cc.AnimationClip",
-    "_name": "EnemieFlightScout",
+    "_name": "EnemieScoutDefeat",
     "_objFlags": 0,
     "__editorExtras__": {
       "embeddedPlayerGroups": []
     },
     "_native": "",
     "sample": 60,
-    "speed": 1.2,
-    "wrapMode": 2,
+    "speed": 1,
+    "wrapMode": 1,
     "enableTrsBlending": false,
-    "_duration": 1.1166666666666667,
+    "_duration": 1.2166666666666666,
     "_hash": 500763545,
     "_tracks": [
       {
@@ -72,57 +72,59 @@
       0.8,
       0.9,
       1,
-      1.1
+      1.1,
+      1.2
     ],
     "_values": [
       {
-        "__uuid__": "01f84614-6f96-449a-98fa-2a4a7c475a7e@f9941",
+        "__uuid__": "44ca1540-8661-4eb0-96b8-c5a79548b517@f9941",
         "__expectedType__": "cc.SpriteFrame"
       },
       {
-        "__uuid__": "226964a8-a3dc-435e-b7a4-653869cbef6c@f9941",
+        "__uuid__": "97d348e6-13c4-4c14-bb3b-faf8f892c638@f9941",
         "__expectedType__": "cc.SpriteFrame"
       },
       {
-        "__uuid__": "5cdfe566-b0eb-4e94-a421-32f14e4a7a8c@f9941",
+        "__uuid__": "eca45400-a635-495b-a78b-c864a30856eb@f9941",
         "__expectedType__": "cc.SpriteFrame"
       },
       {
-        "__uuid__": "cda70617-848f-4bcb-bbef-c8f674689fca@f9941",
+        "__uuid__": "08da14e5-431e-4e18-b821-b58c3cbbc959@f9941",
         "__expectedType__": "cc.SpriteFrame"
       },
       {
-        "__uuid__": "99009a26-8152-4c11-a002-2e7dbc4bad1a@f9941",
+        "__uuid__": "f5abd197-34d9-439d-a5a8-3e172a1a6fb0@f9941",
         "__expectedType__": "cc.SpriteFrame"
       },
       {
-        "__uuid__": "266ee026-b0ce-4095-8de7-1149342b4213@f9941",
+        "__uuid__": "43a7fdf2-d18f-4cfc-98e7-4da174a2e8d9@f9941",
         "__expectedType__": "cc.SpriteFrame"
       },
       {
-        "__uuid__": "4f96edfb-c402-4239-8341-19f203d6e7d4@f9941",
+        "__uuid__": "466a0ff6-daf2-466d-8e32-3f1412212d13@f9941",
         "__expectedType__": "cc.SpriteFrame"
       },
       {
-        "__uuid__": "68fe6f56-fb5b-46b7-a8a3-820faed969dc@f9941",
+        "__uuid__": "fdd876d5-106b-48ed-8674-46942adf1e90@f9941",
         "__expectedType__": "cc.SpriteFrame"
       },
       {
-        "__uuid__": "36ecbc98-01e5-43f9-b8da-f7df214a3e8a@f9941",
+        "__uuid__": "d65fc248-9ac2-4df0-9aaa-00bca67c3f34@f9941",
         "__expectedType__": "cc.SpriteFrame"
       },
       {
-        "__uuid__": "9e20761a-0211-4fb4-9fee-7b817bf5ea35@f9941",
+        "__uuid__": "5f16d698-d400-48e4-8efa-b66457cd169f@f9941",
         "__expectedType__": "cc.SpriteFrame"
       },
       {
-        "__uuid__": "fe25e874-052c-4289-98fa-6a765e59b8c8@f9941",
+        "__uuid__": "082cf1cc-81ae-4361-8256-1a5892a6e94b@f9941",
         "__expectedType__": "cc.SpriteFrame"
       },
       {
-        "__uuid__": "3aae631b-3611-47cb-810d-c3928828bf8e@f9941",
+        "__uuid__": "59496a7f-028e-4274-9315-b89405bf8c67@f9941",
         "__expectedType__": "cc.SpriteFrame"
-      }
+      },
+      null
     ]
   },
   {

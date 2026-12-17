@@ -2,12 +2,12 @@
   "ver": "2.0.3",
   "importer": "animation-clip",
   "imported": true,
-  "uuid": "626350d5-66bb-4d08-b66e-2fbbdd496224",
+  "uuid": "54d0a7df-8f9b-455a-8552-b2dcb81bdf63",
   "files": [
     ".cconb"
   ],
   "subMetas": {},
   "userData": {
-    "name": "EnemieFlightScout"
+    "name": "FighterJetFlight"
   }
 }

@@ -2,12 +2,12 @@
   "ver": "2.0.3",
   "importer": "animation-clip",
   "imported": true,
-  "uuid": "54d0a7df-8f9b-455a-8552-b2dcb81bdf63",
+  "uuid": "620c79bc-d48c-4965-b0fe-97e9e351fea9",
   "files": [
     ".cconb"
   ],
   "subMetas": {},
   "userData": {
-    "name": "FighterJetRuntime"
+    "name": "EnemieScoutDefeat"
   }
 }
