@@ -10,7 +10,7 @@ export class BackgroundControl extends Component {
     background02: Node = null
 
     @property(CCInteger)
-    speed = 200
+    speed = 50
 
 
     start() {
@@ -45,7 +45,6 @@ export class BackgroundControl extends Component {
 
     update(deltaTime: number) {
         this.updateBackground(deltaTime)
-    
     }
 }
 
