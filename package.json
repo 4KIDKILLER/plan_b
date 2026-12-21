@@ -1,6 +1,15 @@
 {
   "name": "plan_b",
   "uuid": "c5307183-d2e7-4aaa-ba97-7516352759a7",
+  "scripts": {
+    "test": "node --test tests/assets.test.mjs",
+    "test:game": "node --test tests/combat.cjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "playwright": "^1.55.1",
+    "typescript": "5.5.4"
+  },
   "creator": {
     "version": "3.8.2"
   }

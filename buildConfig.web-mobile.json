@@ -1,0 +1,14 @@
+{
+  "platform": "web-mobile",
+  "startScene": "d97122a5-3c20-4386-a5c8-d78753127075",
+  "scenes": [
+    {
+      "url": "db://assets/Scenes/Login.scene",
+      "uuid": "d97122a5-3c20-4386-a5c8-d78753127075"
+    },
+    {
+      "url": "db://assets/Scenes/Start.scene",
+      "uuid": "7e8d9ac3-b3cf-47a7-ae07-9746f06bae1a"
+    }
+  ]
+}

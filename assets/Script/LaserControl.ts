@@ -1,44 +1,50 @@
-import { _decorator, CCInteger, Collider2D, Component, Contact2DType, Node, Vec3 } from 'cc';
-const { ccclass, property } = _decorator;
+import { _decorator, CCInteger, Collider2D, Component, Contact2DType, isValid, UITransform } from 'cc';
+import { Battlefield } from './Battlefield';
+import { EnemyFlight } from './EnemyFlight';
+const { ccclass, property, requireComponent } = _decorator;
 
-@ccclass('LaserOneControl')
-export class LaserOneControl extends Component {
-
+@ccclass('LaserControl')
+@requireComponent(UITransform)
+export class LaserControl extends Component {
     @property(CCInteger)
-    speed: number = 1700
+    speed = 1700;
 
-    collider: Collider2D = null
-    private hit = false
+    private field!: Battlefield;
+    private body!: UITransform;
+    private collider!: Collider2D;
+    private hit = false;
 
-    start() {
-        this.collider = this.getComponent(Collider2D)
-        if (this.collider) {
-            this.collider.on(Contact2DType.BEGIN_CONTACT, this.onBeginContact, this)
-        }
+    protected onLoad() {
+        this.field = Battlefield.of(this.node);
+        this.body = this.getComponent(UITransform)!;
+        const collider = this.getComponent(Collider2D);
+        if (!collider) throw new Error(this.node.name + ' 缺少 Collider2D');
+        this.collider = collider;
     }
 
-    onBeginContact() {
-        // Box2D 在碰撞回调期间锁定物理世界，等到下一次 update 再销毁。
-        this.hit = true
+    protected onEnable() {
+        this.collider.on(Contact2DType.BEGIN_CONTACT, this.onBeginContact, this);
     }
 
-    update(deltaTime: number) {
-        if (this.hit) {
-            this.node.destroy()
-            return
-        }
-
-        const { x, y, z } = this.node.position
-
-        this.node.setPosition(new Vec3(x, y + this.speed * deltaTime, z))
-
-        if (this.node.position.y >= 3700) {
-            this.node.destroy()
-        }
+    protected onDisable() {
+        this.collider.off(Contact2DType.BEGIN_CONTACT, this.onBeginContact, this);
     }
 
-    protected onDestroy(): void {
-        this.collider.off(Contact2DType.BEGIN_CONTACT, this.onBeginContact, this)
+    private onBeginContact(_self: Collider2D, other: Collider2D) {
+        // 同一物理步可能收到多个接触事件。仅首次有效命中生效，下一帧再销毁。
+        if (this.hit || !isValid(this.node, true)) return;
+        const enemy = other.getComponent(EnemyFlight);
+        if (enemy?.takeHit()) this.hit = true;
+    }
+
+    protected update(dt: number) {
+        const { x, y, z } = this.node.position;
+        const nextY = y + this.speed * dt;
+        const bottom = nextY - this.body.height * this.body.anchorY * this.node.scale.y;
+        if (this.hit || bottom >= this.field.bounds.yMax) {
+            this.node.destroy();
+            return;
+        }
+        this.node.setPosition(x, nextY, z);
     }
 }
-
