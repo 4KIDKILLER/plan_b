@@ -1,6 +1,5 @@
 import { _decorator, Button, Color, Component, Director, director, Label, Node, Sprite, UITransform } from 'cc';
 import { Battlefield } from './Battlefield';
-import { EnemyFlight } from './EnemyFlight';
 import { PlayerHealth } from './PlayerHealth';
 const { ccclass, property } = _decorator;
 
@@ -28,8 +27,9 @@ export class BattleHUD extends Component {
     private retryButton!: Button;
 
     private field!: Battlefield;
-    private kills = 0;
     private finished = false;
+
+    get kills() { return this.field.kills; }
 
     protected onLoad() {
         this.field = Battlefield.of(this.node);
@@ -37,7 +37,6 @@ export class BattleHUD extends Component {
 
     protected onEnable() {
         this.field.node.on(Battlefield.RESIZED, this.layout, this);
-        this.field.node.on(EnemyFlight.DEFEATED, this.recordKill, this);
         this.player.node.on(PlayerHealth.LIVES_CHANGED, this.showLives, this);
         this.retryButton.node.on(Button.EventType.CLICK, this.restart, this);
         this.layout();
@@ -46,7 +45,6 @@ export class BattleHUD extends Component {
 
     protected onDisable() {
         this.field.node.off(Battlefield.RESIZED, this.layout, this);
-        this.field.node.off(EnemyFlight.DEFEATED, this.recordKill, this);
         this.player.node.off(PlayerHealth.LIVES_CHANGED, this.showLives, this);
         this.retryButton.node.off(Button.EventType.CLICK, this.restart, this);
         director.off(Director.EVENT_AFTER_PHYSICS, this.finish, this);
@@ -76,10 +74,6 @@ export class BattleHUD extends Component {
         if (lives === 0 && !this.finished) {
             director.once(Director.EVENT_AFTER_PHYSICS, this.finish, this);
         }
-    }
-
-    private recordKill() {
-        if (!this.finished) this.kills++;
     }
 
     private finish() {

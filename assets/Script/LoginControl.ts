@@ -1,49 +1,29 @@
-import { _decorator, Button, Component, director, Label, Node, Tween, tween, UITransform, Vec3 } from 'cc';
+import { _decorator, Component, director, Node, UITransform } from 'cc';
 
 const { ccclass, property } = _decorator;
 const GAME_SCENE = 'Start';
 
 @ccclass('LoginControl')
 export class LoginControl extends Component {
-    @property(Node)
-    private background: Node | null = null;
+    @property(UITransform)
+    private artwork: UITransform | null = null;
 
     @property(Node)
-    private content: Node | null = null;
+    private retryHint: Node | null = null;
 
-    @property(Node)
-    private fighter: Node | null = null;
-
-    @property(Button)
-    private loginButton: Button | null = null;
-
-    @property(Label)
-    private buttonLabel: Label | null = null;
-
-    private hover?: Tween<Node>;
-    private readonly restPosition = new Vec3();
+    private loading = false;
 
     protected onEnable() {
-        if (!this.loginButton || !this.buttonLabel || !this.fighter || !this.content || !this.background) {
-            this.enabled = false;
-            throw new Error('LoginControl 缺少场景节点或登录按钮引用');
-        }
-        this.loginButton.node.on(Button.EventType.CLICK, this.login, this);
+        // 编辑器预览时可能缺少序列化引用，优先保留场景中手动绑定的组件。
+        this.artwork ??= this.node.getChildByName('Artwork')?.getComponent(UITransform) ?? null;
+        this.retryHint ??= this.artwork?.node.getChildByName('RetryHint') ?? null;
+        this.node.on(Node.EventType.TOUCH_END, this.login, this);
         this.node.on(Node.EventType.SIZE_CHANGED, this.fitScreen, this);
         this.fitScreen();
-        this.restPosition.set(this.fighter.position);
-        this.hover = tween(this.fighter)
-            .to(1.6, { position: this.restPosition.clone().add(new Vec3(0, 20, 0)) }, { easing: 'sineInOut' })
-            .to(1.6, { position: this.restPosition }, { easing: 'sineInOut' })
-            .union()
-            .repeatForever()
-            .start();
     }
 
     protected onDisable() {
-        this.hover?.stop();
-        this.fighter?.setPosition(this.restPosition);
-        this.loginButton?.node.off(Button.EventType.CLICK, this.login, this);
+        this.node.off(Node.EventType.TOUCH_END, this.login, this);
         this.node.off(Node.EventType.SIZE_CHANGED, this.fitScreen, this);
     }
 
@@ -53,22 +33,19 @@ export class LoginControl extends Component {
 
     private fitScreen() {
         const canvas = this.getComponent(UITransform);
-        const design = this.content?.getComponent(UITransform);
-        if (!canvas || !design || !this.background) return;
-        const x = canvas.width / design.width;
-        const y = canvas.height / design.height;
-        // 背景铺满屏幕，前景等比缩放，确保按钮始终可见。
-        const cover = Math.max(x, y);
-        const fit = Math.min(x, y);
-        this.background.setScale(cover, cover, 1);
-        design.node.setScale(fit, fit, 1);
+        const artwork = this.artwork;
+        if (!canvas?.width || !canvas.height || !artwork?.width || !artwork.height) return;
+        const x = canvas.width / artwork.width;
+        const y = canvas.height / artwork.height;
+        // 竖屏等比铺满，极端比例保留原画中央 78% 宽、75% 高的标题和机翼。
+        const scale = Math.min(Math.max(x, y), x / 0.78, y / 0.75);
+        artwork.node.setScale(scale, scale, 1);
     }
 
     private login() {
-        if (!this.loginButton?.interactable || !this.buttonLabel) return;
-
-        this.loginButton.interactable = false;
-        this.buttonLabel.string = '加载中…';
+        if (this.loading) return;
+        this.loading = true;
+        if (this.retryHint) this.retryHint.active = false;
         const started = director.loadScene(GAME_SCENE, (error) => {
             if (error && this.isValid) this.allowRetry();
         });
@@ -76,8 +53,7 @@ export class LoginControl extends Component {
     }
 
     private allowRetry() {
-        if (!this.loginButton || !this.buttonLabel) return;
-        this.loginButton.interactable = true;
-        this.buttonLabel.string = '点击重试';
+        this.loading = false;
+        if (this.retryHint) this.retryHint.active = true;
     }
 }

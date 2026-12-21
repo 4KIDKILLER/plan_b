@@ -319,7 +319,11 @@
       "__id__": 13
     },
     "speed": 100,
-    "hp": 1,
+    "hp": 5,
+    "upgradePrefab": {
+      "__uuid__": "b163b095-adf7-44f3-8798-5dce33e18076",
+      "__expectedType__": "cc.Prefab"
+    },
     "_id": ""
   },
   {

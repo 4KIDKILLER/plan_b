@@ -38,10 +38,12 @@ export class PlayerHealth extends Component {
         // 先锁定本次受伤，避免同一物理步的多个接触重复扣命。
         this.remaining--;
         if (this.remaining > 0) {
+            // 无敌期间只忽略伤害，保留碰撞检测以便拾取道具。
             this.protection = 3;
             this.opacity.opacity = 65;
+        } else {
+            this.collider.enabled = false;
         }
-        this.collider.enabled = false;
         this.node.emit(PlayerHealth.LIVES_CHANGED, this.remaining);
     }
 
@@ -52,8 +54,8 @@ export class PlayerHealth extends Component {
             this.opacity.opacity = Math.ceil(this.protection / 0.2) % 2 ? 65 : 255;
         } else {
             this.opacity.opacity = 255;
-            // 仍和敌机重叠时，重新开启传感器会产生新的接触。
-            this.collider.enabled = true;
+            // 重建传感器，让仍与玩家重叠的敌机重新触发接触。
+            this.collider.apply();
         }
     }
 }

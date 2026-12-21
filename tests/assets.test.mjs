@@ -32,6 +32,7 @@ test('战场、玩家控制和武器已挂载，发射点与激光容器引用�
     script(start, 'Battlefield');
     const player = script(start, 'FighterJetControl');
     const weapon = script(start, 'PlayerWeapon');
+    assert.equal(weapon.laserType, 0, '每局从一级 Azure 开始');
     assert.equal(weapon.node.__id__, player.node.__id__);
     const refs = ['laserContainer', 'centerMuzzle', 'leftMuzzle', 'rightMuzzle'];
     const nodes = refs.map(key => {
@@ -40,6 +41,17 @@ test('战场、玩家控制和武器已挂载，发射点与激光容器引用�
         return node;
     });
     assert.equal(new Set(nodes).size, refs.length, '发射点和容器不能重复引用同一节点');
+});
+
+test('战斗音效绑定玩家武器、战场和两段 WAV，进入场景时不自动播放', () => {
+    const audio = script(start, 'BattleAudio');
+    assert.equal(start[audio.weapon.__id__], script(start, 'PlayerWeapon'));
+    assert.equal(audio.node.__id__, script(start, 'Battlefield').node.__id__);
+    const source = start[audio.node.__id__]._components.map(ref => start[ref.__id__])
+        .find(item => item.__type__ === 'cc.AudioSource');
+    assert.equal(source?._playOnAwake, false);
+    assert.equal(audio.laserShot.__uuid__, uuid('assets/Audio/laser-shot.wav'));
+    assert.equal(audio.explosion.__uuid__, uuid('assets/Audio/enemy-explosion.wav'));
 });
 
 test('战机传感器、三条生命和结算按钮已接入 Start', () => {
@@ -79,15 +91,32 @@ test('三种武器引用对应的激光预制体，弹体具备脚本、刚体�
     }
 });
 
-test('刷怪规则引用三种敌机，生成间隔为正数', () => {
-    const { rules } = script(start, 'EnemieControl');
-    assert.ok(Array.isArray(rules));
-    const ids = rules.map(ref => {
-        const rule = start[ref.__id__] ?? ref;
-        assert.ok(Number.isFinite(rule.interval) && rule.interval > 0);
-        return rule.prefab.__uuid__;
-    });
-    for (const kind of enemies) assert.ok(ids.includes(uuid(`assets/Prefab/Enemie${kind}.prefab`)), kind);
+test('首波只有侦察机，三种敌机均绑定对应预制体', () => {
+    const spawner = script(start, 'EnemieControl');
+    assert.ok(Number.isFinite(spawner.scoutInterval) && spawner.scoutInterval > 0);
+    for (const kind of enemies) {
+        const prefab = spawner[kind.toLowerCase() + 'Prefab'];
+        assert.equal(prefab?.__uuid__, uuid(`assets/Prefab/Enemie${kind}.prefab`), kind);
+    }
+    const firstWave = start[spawner.node.__id__]._children.map(ref => start[ref.__id__]);
+    assert.ok(firstWave.length > 0);
+    for (const node of firstWave) {
+        assert.equal(start[node._prefab.__id__].asset.__uuid__, spawner.scoutPrefab.__uuid__);
+    }
+});
+
+test('精英机绑定升级道具，道具具有图标和碰撞传感器', () => {
+    const elite = script(read('assets/Prefab/EnemieElite.prefab'), 'EnemieEliteControl');
+    const path = 'assets/Prefab/WeaponUpgrade.prefab';
+    assert.equal(elite.upgradePrefab.__uuid__, uuid(path));
+    const prefab = read(path);
+    const upgrade = script(prefab, 'WeaponUpgrade');
+    assert.ok(upgrade.speed > 0);
+    const parts = prefab[upgrade.node.__id__]._components.map(ref => prefab[ref.__id__]);
+    assert.ok(parts.find(c => c.__type__ === 'cc.RigidBody2D')?.enabledContactListener);
+    assert.ok(parts.find(c => c.__type__ === 'cc.BoxCollider2D')?._sensor);
+    const sprite = parts.find(c => c.__type__ === 'cc.Sprite');
+    assert.equal(sprite._spriteFrame.__uuid__, read('assets/Image/weapon-upgrade.png.meta').subMetas.f9941.uuid);
 });
 
 for (const kind of enemies) {

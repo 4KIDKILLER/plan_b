@@ -6,75 +6,86 @@ import { EnemieEliteControl } from './EnemieEliteControl';
 import { EnemieBossControl } from './EnemieBossControl';
 const { ccclass, property } = _decorator;
 
-const defaultSpawns = [
-    [EnemieScoutControl, 1],
-    [EnemieEliteControl, 3],
-    [EnemieBossControl, 10],
-] as const;
-
-@ccclass('EnemySpawnRule')
-class EnemySpawnRule {
-    @property(Prefab)
-    prefab: Prefab | null = null;
-
-    @property({ min: 0.01, tooltip: '生成间隔（秒）' })
-    interval = 1;
-}
-
 @ccclass('EnemieControl')
 export class EnemieControl extends Component {
-    @property({ type: [EnemySpawnRule], tooltip: '留空时沿用首波敌机，按侦察机 1 秒、精英 3 秒、Boss 10 秒生成' })
-    rules: EnemySpawnRule[] = [];
+    @property(Prefab)
+    private scoutPrefab: Prefab | null = null;
+
+    @property(Prefab)
+    private elitePrefab: Prefab | null = null;
+
+    @property(Prefab)
+    private bossPrefab: Prefab | null = null;
+
+    @property({ min: 0.01, tooltip: '侦察机生成间隔（秒）' })
+    private scoutInterval = 1;
 
     private field!: Battlefield;
-    private readonly templates: Node[] = [];
+    private bossActive = false;
+    private readonly templates = new Map<typeof EnemyFlight, Node>();
 
     protected onLoad() {
         this.field = Battlefield.of(this.node);
+        // 旧场景预览可能只保留了首波节点。保留独立模板，特殊敌机不能在开局出场。
+        for (const [type, prefab] of [
+            [EnemieScoutControl, this.scoutPrefab],
+            [EnemieEliteControl, this.elitePrefab],
+            [EnemieBossControl, this.bossPrefab],
+        ] as const) {
+            const source = this.node.children.find(child => child.getComponent<EnemyFlight>(type));
+            if (!prefab && source) this.templates.set(type, instantiate(source));
+            if (type !== EnemieScoutControl && source) source.destroy();
+        }
     }
 
     protected onEnable() {
         this.field.node.on(Battlefield.RESIZED, this.fitEnemies, this);
+        this.field.node.on(Battlefield.ENEMY_DEFEATED, this.onDefeat, this);
     }
 
     protected onDisable() {
         this.field.node.off(Battlefield.RESIZED, this.fitEnemies, this);
+        this.field.node.off(Battlefield.ENEMY_DEFEATED, this.onDefeat, this);
     }
 
     protected start() {
         this.layoutEnemies('initial');
-        let scheduled = false;
-        for (const rule of this.rules) {
-            const prefab = rule?.prefab;
-            if (!prefab?.data?.getComponent(EnemyFlight) || !(rule.interval > 0)) {
-                console.warn('忽略无效的敌机生成规则', prefab?.name, rule?.interval);
-                continue;
-            }
-            this.schedule(() => this.spawn(instantiate(prefab)), rule.interval);
-            scheduled = true;
-        }
-        if (!scheduled) this.scheduleFirstWave();
-    }
-
-    private scheduleFirstWave() {
-        // 旧场景或编辑器热重载可能没有 rules。保留独立模板，首波被击毁后仍能生成。
-        for (const [type, interval] of defaultSpawns) {
-            const source = this.node.children.find(child => child.getComponent<EnemyFlight>(type));
-            if (!source) continue;
-            const template = instantiate(source);
-            this.templates.push(template);
-            this.schedule(() => this.spawn(instantiate(template)), interval);
-        }
-        if (!this.templates.length) console.error('没有可用的生成规则或首波敌机，请检查 EnemieControl');
+        this.schedule(() => {
+            if (!this.bossActive) this.spawn(this.scoutPrefab, EnemieScoutControl);
+        }, this.scoutInterval);
     }
 
     protected onDestroy() {
-        for (const template of this.templates) template.destroy();
+        for (const template of this.templates.values()) template.destroy();
     }
 
-    private spawn(enemy: Node) {
+    private onDefeat(kills: number) {
+        // 逐次检查击毁数，避免同帧击毁多架时跳过关卡。新刚体等物理步结束后再创建。
+        if (kills === 15 || kills === 30) {
+            this.scheduleOnce(() => this.spawn(this.elitePrefab, EnemieEliteControl));
+        } else if (kills === 50) {
+            this.bossActive = true;
+            this.scheduleOnce(() => {
+                const boss = this.spawn(this.bossPrefab, EnemieBossControl);
+                if (!boss) {
+                    this.bossActive = false;
+                    return;
+                }
+                boss.once(Node.EventType.NODE_DESTROYED, () => { this.bossActive = false; });
+            });
+        }
+    }
+
+    private spawn(prefab: Prefab | null, type: typeof EnemyFlight) {
+        const template = this.templates.get(type);
+        const enemy = prefab ? instantiate(prefab) : template && instantiate(template);
+        if (!enemy) {
+            console.error('未绑定敌机预制体，且没有可用的首波模板', type.name);
+            return;
+        }
         this.place(enemy, 'spawn');
         this.node.addChild(enemy);
+        return enemy;
     }
 
     private fitEnemies() {

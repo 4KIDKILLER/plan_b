@@ -5,8 +5,6 @@ const { ccclass, property, requireComponent } = _decorator;
 @ccclass('EnemyFlight')
 @requireComponent([UITransform, Animation])
 export class EnemyFlight extends Component {
-    static readonly DEFEATED = 'enemy-defeated';
-
     get alive() { return this.enabledInHierarchy && this.remainingHp > 0; }
 
     @property({ type: CCInteger, min: 1 })
@@ -51,10 +49,13 @@ export class EnemyFlight extends Component {
         } else {
             this.collider.enabled = false;
             this.animation.play(this.clipPrefix + 'Defeat');
-            this.field.node.emit(EnemyFlight.DEFEATED);
+            this.field.recordDefeat();
+            this.onDefeated();
         }
         return true;
     }
+
+    protected onDefeated() {}
 
     private onAnimationFinished(_event: string, state: AnimationState) {
         if (this.remainingHp === 0 && state.name === this.clipPrefix + 'Defeat') {

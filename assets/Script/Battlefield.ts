@@ -6,10 +6,19 @@ const { ccclass, executionOrder } = _decorator;
 @executionOrder(-100)
 export class Battlefield extends Component {
     static readonly RESIZED = 'battlefield-resized';
+    static readonly ENEMY_DEFEATED = 'enemy-defeated';
 
     readonly bounds = new Rect();
     readonly safeArea = new Rect();
     private previousPolicy!: ResolutionPolicy;
+    private defeated = 0;
+
+    get kills() { return this.defeated; }
+
+    recordDefeat() {
+        this.defeated++;
+        this.node.emit(Battlefield.ENEMY_DEFEATED, this.defeated);
+    }
 
     static of(node: Node): Battlefield {
         for (let parent = node.parent; parent; parent = parent.parent) {

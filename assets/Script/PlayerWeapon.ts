@@ -10,6 +10,8 @@ export enum LaserType {
 @ccclass('PlayerWeapon')
 @executionOrder(10) // 等战机完成初始定位后再发射第一轮。
 export class PlayerWeapon extends Component {
+    static readonly FIRED = 'player-weapon-fired';
+
     @property({ type: Enum(LaserType) })
     laserType = LaserType.Azure;
 
@@ -41,6 +43,10 @@ export class PlayerWeapon extends Component {
     private readonly spawnPoint = new Vec3();
     private elapsed = 0;
 
+    upgrade() {
+        if (this.laserType < LaserType.Solar) this.laserType++;
+    }
+
     protected start() {
         const container = this.laserContainer?.getComponent(UITransform);
         if (!container || !(this.fireInterval > 0)) {
@@ -70,9 +76,15 @@ export class PlayerWeapon extends Component {
                 this.launch(this.helixPrefab, this.rightMuzzle);
                 break;
             case LaserType.Solar:
+                this.launch(this.solarPrefab, this.leftMuzzle);
                 this.launch(this.solarPrefab, this.centerMuzzle);
+                this.launch(this.solarPrefab, this.rightMuzzle);
                 break;
+            default:
+                return;
         }
+        // 多发齐射只触发一次开火音效。
+        this.node.emit(PlayerWeapon.FIRED);
     }
 
     private launch(prefab: Prefab | null, muzzle: Node | null) {
