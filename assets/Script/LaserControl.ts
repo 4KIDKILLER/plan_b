@@ -41,7 +41,7 @@ export class LaserControl extends Component {
         const { x, y, z } = this.node.position;
         const nextY = y + this.speed * dt;
         const bottom = nextY - this.body.height * this.body.anchorY * this.node.scale.y;
-        if (this.hit || bottom >= this.field.bounds.yMax) {
+        if (this.hit || this.field.missionSucceeded || bottom >= this.field.bounds.yMax) {
             this.node.destroy();
             return;
         }

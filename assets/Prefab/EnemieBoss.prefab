@@ -318,8 +318,16 @@
     "__prefab": {
       "__id__": 13
     },
-    "speed": 60,
-    "hp": 36,
+    "speed": 155,
+    "hp": 100,
+    "points": 200,
+    "level": 3,
+    "displayName": "重装首领机",
+    "bulletPrefab": {
+      "__uuid__": "1105caa8-25ae-472f-95ee-019bd934d09c",
+      "__expectedType__": "cc.Prefab"
+    },
+    "fireInterval": 1.8,
     "_id": ""
   },
   {

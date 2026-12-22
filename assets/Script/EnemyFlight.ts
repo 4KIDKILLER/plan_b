@@ -6,6 +6,7 @@ const { ccclass, property, requireComponent } = _decorator;
 @requireComponent([UITransform, Animation])
 export class EnemyFlight extends Component {
     get alive() { return this.enabledInHierarchy && this.remainingHp > 0; }
+    get healthRatio() { return this.remainingHp / this.hp; }
 
     @property({ type: CCInteger, min: 1 })
     speed = 200;
@@ -13,10 +14,19 @@ export class EnemyFlight extends Component {
     @property({ type: CCInteger, min: 1, tooltip: '初始生命值' })
     hp = 1;
 
+    @property({ type: CCInteger, min: 1, tooltip: '击毁得分' })
+    points = 10;
+
+    @property({ type: CCInteger, min: 1, tooltip: '敌机等级' })
+    level = 1;
+
+    @property({ tooltip: '顶栏显示名称' })
+    displayName = '侦察机';
+
     protected readonly clipPrefix: string = 'Enemy';
 
-    private field!: Battlefield;
-    private body!: UITransform;
+    protected field!: Battlefield;
+    protected body!: UITransform;
     private collider!: Collider2D;
     private animation!: Animation;
     private remainingHp = 0;
@@ -41,7 +51,7 @@ export class EnemyFlight extends Component {
 
     // 由激光统一发起判定，只有存活且实际接受伤害的敌机才消耗弹丸。
     takeHit(): boolean {
-        if (!this.alive || !isValid(this.node, true)) return false;
+        if (!this.alive || this.field.missionSucceeded || !isValid(this.node, true)) return false;
 
         this.remainingHp--;
         if (this.remainingHp > 0) {
@@ -49,7 +59,7 @@ export class EnemyFlight extends Component {
         } else {
             this.collider.enabled = false;
             this.animation.play(this.clipPrefix + 'Defeat');
-            this.field.recordDefeat();
+            this.field.recordDefeat(this.points);
             this.onDefeated();
         }
         return true;

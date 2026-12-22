@@ -1,4 +1,5 @@
 import { _decorator, Collider2D, Component, Contact2DType, isValid, UIOpacity } from 'cc';
+import { BossBullet } from './BossBullet';
 import { EnemyFlight } from './EnemyFlight';
 const { ccclass, requireComponent } = _decorator;
 
@@ -31,9 +32,15 @@ export class PlayerHealth extends Component {
     }
 
     private onContact(_self: Collider2D, other: Collider2D) {
+        const bullet = other.getComponent(BossBullet);
+        if (bullet) {
+            // 无敌期间也消耗碰到的子弹，避免保护结束后再次命中。
+            if (!bullet.consume()) return;
+        } else {
+            const enemy = other.getComponent(EnemyFlight);
+            if (!enemy?.alive || !isValid(enemy.node, true)) return;
+        }
         if (this.invincible || !this.remaining) return;
-        const enemy = other.getComponent(EnemyFlight);
-        if (!enemy?.alive || !isValid(enemy.node, true)) return;
 
         // 先锁定本次受伤，避免同一物理步的多个接触重复扣命。
         this.remaining--;

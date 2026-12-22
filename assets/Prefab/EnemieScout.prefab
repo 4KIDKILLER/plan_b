@@ -195,6 +195,9 @@
     },
     "speed": 200,
     "hp": 2,
+    "points": 10,
+    "level": 1,
+    "displayName": "侦察机",
     "_id": ""
   },
   {

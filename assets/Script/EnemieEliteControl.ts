@@ -9,9 +9,13 @@ export class EnemieEliteControl extends EnemyFlight {
     @property(Prefab)
     private upgradePrefab!: Prefab;
 
+    spawnOrder = 0;
+
     protected override onDefeated() {
+        if (this.spawnOrder !== 1 && this.spawnOrder !== 3) return;
         // 在下一帧创建带刚体的道具，独立于敌机的击毁动画。
         this.scheduleOnce(() => {
+            if (this.field.missionSucceeded) return;
             const upgrade = instantiate(this.upgradePrefab);
             upgrade.setPosition(this.node.position);
             this.node.parent!.addChild(upgrade);
