@@ -4,6 +4,7 @@
   "scripts": {
     "test": "node --test tests/assets.test.mjs",
     "test:game": "node --test tests/combat.cjs",
+    "test:transition": "node tests/transition.cjs",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {

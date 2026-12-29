@@ -1,7 +1,9 @@
-import { _decorator, Component, director, Node, tween, Tween, UIOpacity, UITransform } from 'cc';
+import { _decorator, assetManager, Component, director, isValid, Label, Node, SceneAsset, sys,
+    tween, Tween, UIOpacity, UITransform } from 'cc';
 
 const { ccclass, property } = _decorator;
 const GAME_SCENE = 'Start';
+const RETRY_KEY = 'plan_b.retryStart';
 
 @ccclass('LoginControl')
 export class LoginControl extends Component {
@@ -14,7 +16,9 @@ export class LoginControl extends Component {
     @property(Node)
     private retryHint: Node | null = null;
 
-    private loading = false;
+    private preparing = false;
+    private enterRequested = false;
+    private prepared: SceneAsset | null = null;
     private blink?: Tween<UIOpacity>;
 
     protected onEnable() {
@@ -25,13 +29,14 @@ export class LoginControl extends Component {
         this.node.on(Node.EventType.TOUCH_END, this.login, this);
         this.node.on(Node.EventType.SIZE_CHANGED, this.fitScreen, this);
         this.fitScreen();
-        if (this.startHint && !this.loading && !this.retryHint?.active) {
+        if (this.startHint && !this.enterRequested && !this.retryHint?.active) {
             this.startHint.opacity = 255;
             this.blink = tween(this.startHint)
                 .to(0.8, { opacity: 90 }, { easing: 'sineInOut' })
                 .to(0.8, { opacity: 255 }, { easing: 'sineInOut' })
                 .union().repeatForever().start();
         }
+        this.enterIfReady();
     }
 
     protected onDisable() {
@@ -41,7 +46,36 @@ export class LoginControl extends Component {
     }
 
     protected start() {
-        director.preloadScene(GAME_SCENE);
+        if (sys.isBrowser) {
+            try {
+                if (sessionStorage.getItem(RETRY_KEY)) {
+                    sessionStorage.removeItem(RETRY_KEY);
+                    this.login();
+                    return;
+                }
+            } catch {
+                // 浏览器禁用会话存储时仍可正常点击进入。
+            }
+        }
+        this.prepareGame();
+    }
+
+    // 提前完成下载和解析，点击时复用同一个加载任务。只有玩家确认后才激活场景。
+    private prepareGame() {
+        if (this.preparing || this.prepared) return;
+        const bundle = assetManager.bundles.find(item => !!item.getSceneInfo(GAME_SCENE));
+        if (!bundle) {
+            this.allowRetry();
+            return;
+        }
+        this.preparing = true;
+        bundle.loadScene(GAME_SCENE, { xhrTimeout: 15000, maxRetryCount: 1 }, (error, scene) => {
+            if (!isValid(this, true)) return;
+            if (error) return this.allowRetry();
+            this.preparing = false;
+            this.prepared = scene;
+            this.enterIfReady();
+        });
     }
 
     private fitScreen() {
@@ -56,19 +90,41 @@ export class LoginControl extends Component {
     }
 
     private login() {
-        if (this.loading) return;
-        this.loading = true;
-        this.blink?.stop();
-        if (this.startHint) this.startHint.node.active = false;
+        if (this.enterRequested) return;
+        // Creator 3.8.2 断网后可能复用半解析的场景。仅在玩家主动重试时重建 Web 运行环境。
+        if (sys.isBrowser && this.retryHint?.active) {
+            try {
+                sessionStorage.setItem(RETRY_KEY, '1');
+            } catch {
+                // 存储不可用时，刷新后需再次点击开始。
+            }
+            window.location.reload();
+            return;
+        }
+        this.enterRequested = true;
         if (this.retryHint) this.retryHint.active = false;
-        const started = director.loadScene(GAME_SCENE, (error) => {
-            if (error && this.isValid) this.allowRetry();
-        });
-        if (!started) this.allowRetry();
+        if (this.prepared) {
+            this.enterIfReady();
+            return;
+        }
+        if (this.startHint) {
+            this.startHint.node.active = true;
+            const label = this.startHint.getComponent(Label);
+            if (label) label.string = '正在加载…';
+        }
+        this.prepareGame();
+    }
+
+    private enterIfReady() {
+        if (!this.enterRequested || !this.prepared || !this.enabledInHierarchy) return;
+        director.runScene(this.prepared);
+        this.prepared = null;
     }
 
     private allowRetry() {
-        this.loading = false;
+        this.preparing = false;
+        this.enterRequested = false;
+        if (this.startHint) this.startHint.node.active = false;
         if (this.retryHint) this.retryHint.active = true;
     }
 }

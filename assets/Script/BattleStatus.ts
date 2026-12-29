@@ -1,5 +1,6 @@
 import { _decorator, Component, Label, Node, Sprite, UITransform } from 'cc';
 import { Battlefield } from './Battlefield';
+import { EnemieControl } from './EnemieControl';
 import { EnemieBossControl } from './EnemieBossControl';
 import { PlayerHealth } from './PlayerHealth';
 const { ccclass, property } = _decorator;
@@ -39,6 +40,7 @@ export class BattleStatus extends Component {
         this.field.node.on(Battlefield.MISSION_SUCCEEDED, this.hideStatus, this);
         this.player.node.on(PlayerHealth.LIVES_CHANGED, this.showLives, this);
         this.enemies.on(EnemieBossControl.HEALTH_CHANGED, this.showBoss, this);
+        this.enemies.on(EnemieControl.BOSS_LOADING, this.showBossLoading, this);
         this.layout();
         this.showScore();
         this.showLives(this.player.lives);
@@ -51,6 +53,7 @@ export class BattleStatus extends Component {
         this.field.node.off(Battlefield.MISSION_SUCCEEDED, this.hideStatus, this);
         this.player.node.off(PlayerHealth.LIVES_CHANGED, this.showLives, this);
         this.enemies.off(EnemieBossControl.HEALTH_CHANGED, this.showBoss, this);
+        this.enemies.off(EnemieControl.BOSS_LOADING, this.showBossLoading, this);
     }
 
     private layout() {
@@ -72,6 +75,12 @@ export class BattleStatus extends Component {
     private hideStatus() {
         this.targetBar.active = false;
         this.node.active = false;
+    }
+
+    private showBossLoading(retrying: boolean) {
+        this.targetBar.active = true;
+        this.targetName.string = retrying ? '网络异常，重试中…' : '首领加载中…';
+        this.targetFill.fillRange = 0;
     }
 
     private showBoss(boss: EnemieBossControl | null) {

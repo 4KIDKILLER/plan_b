@@ -1,16 +1,111 @@
 // 在 Web Mobile 调试构建中运行真实的场景、动画和 Box2D，不修改项目资源。
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
 
-test('登录、音效设置、暂停、按得分刷怪、拾取升级、射击、生命、通关、失败与重开', { timeout: 180000 }, async t => {
+async function createGamePage(t) {
     const root = path.resolve(process.env.GAME_BUILD || 'build/web-mobile');
     const browser = await chromium.launch(process.env.CHROME_PATH
         ? { executablePath: process.env.CHROME_PATH }
         : { channel: 'chrome' });
     t.after(() => browser.close());
     const page = await browser.newPage({ viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true });
+    // 只在当前页面提供本地构建文件，无须开 HTTP 端口。
+    await page.route('**/*', route => {
+        const url = new URL(route.request().url());
+        const file = path.resolve(root, '.' + decodeURIComponent(url.pathname));
+        if (url.origin !== 'http://localhost' || !file.startsWith(root + path.sep)) return route.abort();
+        if (url.pathname === '/favicon.ico') return route.fulfill({ status: 204 });
+        return route.fulfill({ path: file });
+    });
+    return page;
+}
+
+test('Start 依赖下载失败后可点击重试，静音开局等启用声音再加载音乐', { timeout: 90000 }, async t => {
+    const page = await createGamePage(t);
+    const bg = JSON.parse(readFileSync(path.join(__dirname, '../assets/Image/bg.png.meta'), 'utf8'));
+    let offline = true;
+    let musicRequests = 0;
+    await page.addInitScript(() => localStorage.setItem('plan_b.battleAudio', JSON.stringify({ soundOn: false })));
+    await page.route('**/assets/main/**/' + bg.uuid + '.*', route => offline
+        ? route.fulfill({ status: 503, body: 'offline' }) : route.fallback());
+    await page.route('**/assets/resources/native/**/*.wav', route => {
+        musicRequests++;
+        return route.fallback();
+    });
+    await page.goto('http://localhost/index.html');
+    await page.waitForFunction(() => window.cc?.director.getScene()?.getChildByName('Canvas')
+        ?.getComponent('LoginControl')?.retryHint.activeInHierarchy);
+    offline = false;
+    await page.touchscreen.tap(8, 8);
+    await page.waitForFunction(() => window.cc?.director.getScene()?.name === 'Start');
+    await page.waitForFunction(() => window.cc.director.getScene().getChildByName('Canvas')
+        .getChildByName('EnemieContainer').getComponent('EnemieControl').elitePrefab != null);
+    assert.equal(musicRequests, 0);
+    await page.evaluate(async () => {
+        const { find } = await System.import('cc');
+        window.audioControl = find('Canvas').getComponent('BattleAudio');
+        audioControl.setSoundEnabled(true);
+    });
+    await page.waitForFunction(() => audioControl.music.playing);
+    assert.ok(musicRequests > 0);
+});
+
+test('慢网连点只进入一次，首波不等待特殊敌机，资源就绪后补上出场', { timeout: 90000 }, async t => {
+    const page = await createGamePage(t);
+    async function hold(pattern) {
+        let release;
+        const ready = new Promise(resolve => { release = resolve; });
+        t.after(release);
+        await page.route(pattern, async route => {
+            await ready;
+            await route.fallback();
+        });
+        return release;
+    }
+    const start = await hold('**/assets/main/native/**/*.png');
+    const enemies = await hold('**/assets/resources/native/**/*.png');
+    const music = await hold('**/assets/resources/native/**/*.wav');
+    await page.goto('http://localhost/index.html');
+    await page.waitForFunction(() => window.cc?.director.getScene()?.name === 'Login');
+    await page.evaluate(async () => {
+        const { Director, director } = await System.import('cc');
+        window.launches = 0;
+        director.on(Director.EVENT_AFTER_SCENE_LAUNCH, () => window.launches++);
+    });
+    await page.touchscreen.tap(8, 8);
+    await page.touchscreen.tap(8, 8);
+    await page.waitForFunction(async () => {
+        const { find, Label } = await System.import('cc');
+        return find('Canvas/Artwork/StartHint')?.getComponent(Label).string === '正在加载…';
+    });
+    start();
+    await page.waitForFunction(() => window.cc.director.getScene()?.name === 'Start');
+    await page.evaluate(async () => {
+        const { find } = await System.import('cc');
+        const canvas = find('Canvas');
+        window.spawner = find('Canvas/EnemieContainer').getComponent('EnemieControl');
+        window.statusBar = find('Canvas/Game/TopBar').getComponent('BattleStatus');
+        window.audioControl = canvas.getComponent('BattleAudio');
+        if (!spawner.node.getChildByName('EnemieScout') || spawner.elitePrefab || spawner.bossPrefab
+            || audioControl.music.clip) throw Error('首波与延迟资源未分开');
+        find('Canvas/FighterJet').getComponent('PlayerWeapon').enabled = false;
+        audioControl.setSoundEnabled(false);
+        canvas.getComponent('Battlefield').recordDefeat(spawner.bossScoreStep);
+    });
+    await page.waitForFunction(() => statusBar.targetBar.active && statusBar.targetName.string === '首领加载中…');
+    music();
+    enemies();
+    await page.waitForFunction(() => !!audioControl.music.clip);
+    await page.waitForFunction(() => !!spawner.node.getChildByName('EnemieBoss') && statusBar.targetFill.fillRange === 1);
+    assert.deepEqual(await page.evaluate(() => [launches, audioControl.music.playing,
+        spawner.node.children.filter(node => node.name === 'EnemieBoss').length]), [1, false, 1]);
+});
+
+test('登录、音效设置、暂停、按得分刷怪、拾取升级、射击、生命、通关、失败与重开', { timeout: 180000 }, async t => {
+    const page = await createGamePage(t);
     const cdp = await page.context().newCDPSession(page);
     const touch = async (from, to) => {
         if (!to) return page.touchscreen.tap(from.x, from.y);
@@ -24,14 +119,6 @@ test('登录、音效设置、暂停、按得分刷怪、拾取升级、射击�
     page.on('pageerror', error => errors.push(error.message));
     page.on('console', msg => {
         if (msg.type() === 'error') errors.push(msg.text());
-    });
-    // 只在当前页面提供本地构建文件，无须开 HTTP 端口。
-    await page.route('**/*', route => {
-        const url = new URL(route.request().url());
-        const file = path.resolve(root, '.' + decodeURIComponent(url.pathname));
-        if (url.origin !== 'http://localhost' || !file.startsWith(root + path.sep)) return route.abort();
-        if (url.pathname === '/favicon.ico') return route.fulfill({ status: 204 });
-        return route.fulfill({ path: file });
     });
     await page.goto('http://localhost/index.html');
     await page.waitForFunction(() => window.cc?.director.getScene()?.name === 'Login');
@@ -102,7 +189,10 @@ test('登录、音效设置、暂停、按得分刷怪、拾取升级、射击�
         check(enemies.children.every(child => child.name === 'EnemieScout'), '开局只应出现侦察机');
         check(!status.targetBar.active, '侦察机出场不应显示敌机血条');
         check(hud.kills === 0 && gun.laserType === 0, '开局击毁数或武器等级异常');
+        // 后台资源的到达时间不固定，等待期间隔离随机撞机，保留后续碰撞用例的初始生命值。
         gun.enabled = false;
+        spawner.enabled = false;
+        for (const child of [...enemies.children, ...shots.children]) child.destroy();
         const audio = find('Canvas').getComponent('BattleAudio');
         const music = find('Canvas/BattleMusic').getComponent(AudioSource);
         await until(() => music.playing, '进入战斗后背景音乐未播放');
@@ -139,8 +229,6 @@ test('登录、音效设置、暂停、按得分刷怪、拾取升级、射击�
             const x = player.position.x;
             await window.touchGameUI({ x: 90, y: 300 }, { x: 140, y: 300 });
             check(player.position.x !== x, '重开后仍不能拖拽战机');
-            spawner.enabled = false;
-            for (const child of [...enemies.children, ...shots.children]) child.destroy();
             await frame();
             await window.touchGameUI(pause);
             await window.touchGameUI(point(toggle.node));
@@ -186,12 +274,13 @@ test('登录、音效设置、暂停、按得分刷怪、拾取升级、射击�
         }
 
         // 模拟旧预览只保留三种首波节点，未绑定新预制体字段。
+        await until(() => spawner.elitePrefab && spawner.bossPrefab, '精英机或 Boss 未能在后台加载', 30000);
         const legacy = new Node('LegacyWave');
         legacy.addComponent(spawner.constructor);
         const prefabs = [spawner.scoutPrefab, spawner.elitePrefab, spawner.bossPrefab];
         for (const prefab of prefabs) legacy.addChild(instantiate(prefab));
         enemies.parent.addChild(legacy);
-        for (const child of [...enemies.children, ...shots.children]) child.destroy();
+        spawner.enabled = true;
         await frame();
         check(legacy.children.every(child => child.name === 'EnemieScout'), '旧场景首波保留了特殊敌机');
         for (const child of legacy.children) child.destroy();

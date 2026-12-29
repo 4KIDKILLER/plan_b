@@ -4,11 +4,19 @@
 
 编辑器的初始预览场景保存在本机。新检出项目时，可在「项目设置 → 预览设置」中将初始预览场景设为 `Login`。
 
-Web Mobile 构建可导入 `buildConfig.web-mobile.json`。手动创建构建任务时，勾选 `Login` 和 `Start`，将 `Login` 设为初始场景。
+Web Mobile 构建可导入 `buildConfig.web-mobile.json`。手动创建构建任务时，勾选 `Login` 和 `Start`，将 `Login` 设为初始场景。发布配置已启用 MD5 缓存。部署时可以给文件名带版本哈希的资源设置长期缓存，入口 HTML 和没有版本号的文件应允许浏览器重新验证。
+
+## 手机浏览器的场景加载
+
+详见 [Login 到 Start 场景加载优化](docs/Login-Start-场景加载优化.md)（[PDF 阅读版](output/pdf/Login-Start-场景加载优化.pdf)）。文档包含资源拆分、进场时序、弱网恢复、实测结果和真机验收步骤。
+
+`LoginControl` 在登录页用 `Bundle.loadScene` 提前加载并解析 Start。轻触时若仍在加载，原位置显示「正在加载…」，重复点击共用同一次请求。加载完成后通过 `director.runScene` 进入战斗。Creator 3.8.2 在依赖请求失败后可能复用不完整的场景数据。Web 版点击重试会刷新页面并自动继续进场，浏览器禁用会话存储时需要再点击一次开始。持续断网时不会自动反复刷新。
+
+Start 保留首波侦察机、玩家、界面和短音效等开局依赖。精英机、Boss 和背景音乐放在 `assets/resources/Battle`，由脚本在首帧后加载。请保持场景中 `BattleMusic` 的 Clip 为空，避免再次让音乐阻塞进场。两种敌机独立限速加载，失败后退避重试。若到达 Boss 分数时资源仍未就绪，顶栏会提示加载状态，准备好后自动出场。
 
 ## 战斗场景
 
-进入战斗后，`Canvas/BattleMusic` 循环播放 `assets/Audio/battle-music.wav`。点左上角的暂停按钮可暂停战斗和音乐并打开设置，点「继续游戏」从原进度恢复。结算时音乐停止，重开后从头播放。设置中的音效开关同时控制背景音乐、激光声和爆炸声。拖动滑块或点按轨道可选择 1–10 档，默认开启、10 档。关闭音效会保留音量，重新开局和下次启动会读取本机保存的设置。
+进入战斗后，`Canvas/BattleMusic` 循环播放 `assets/resources/Battle/battle-music.wav`。静音开局时等开启音效后再加载音乐。点左上角的暂停按钮可暂停战斗和音乐并打开设置，点「继续游戏」从原进度恢复。结算时音乐停止，重开后从头播放。设置中的音效开关同时控制背景音乐、激光声和爆炸声。拖动滑块或点按轨道可选择 1–10 档，默认开启、10 档。关闭音效会保留音量，重新开局和下次启动会读取本机保存的设置。
 
 每局从 0 分、单发激光开始，顶部显示本局得分。黄条对应玩家的 3 条生命。仅在 Boss 存活时显示其等级、名称和红色血条。
 
@@ -33,7 +41,7 @@ Boss 从屏幕顶部缓慢飞入，入场期间不开火。整架机身进入顶
 | `BattleStatus` | 根据安全区放置顶部暂停按钮、得分和血条。战机剩余生命只显示在顶部金色血条中。监听 Boss 出场、受击和击毁，更新红色血条。 |
 | `PlayerWeapon` | 挂在 FighterJet 上。武器从 Azure 单发升为 Helix 双发，再升为 Solar 三发，最高三级。用 `fireInterval` 设置发射间隔。 |
 | `WeaponUpgrade` | 控制徽章下落与拾取。每个道具只升级一次，无敌期间也能拾取。离屏后自动销毁。 |
-| `EnemieControl` | 挂在 EnemieContainer 上，绑定三种敌机预制体。`scoutInterval` 控制侦察机生成间隔，`eliteScoreStep` 和 `bossScoreStep` 设置精英机和 Boss 的出场分数。 |
+| `EnemieControl` | 挂在 EnemieContainer 上，绑定侦察机，后台加载精英机和 Boss。`scoutInterval` 控制侦察机生成间隔，`eliteScoreStep` 和 `bossScoreStep` 设置精英机和 Boss 的出场分数。 |
 | `EnemieEliteControl` | 在精英机的预制体上绑定 `upgradePrefab`，按 `spawnOrder` 判断击毁时是否掉落道具。 |
 | `EnemieBossControl` | 根据顶栏与机身大小计算巡航区域。Boss 预制体上的 `speed` 控制入场和巡航速度，`fireInterval` 控制弹幕间隔，`bulletPrefab` 指定子弹。 |
 | `BossBullet` | 控制敌方子弹方向与速度，接触玩家、完全飞出屏幕或 Boss 被击毁时销毁。 |
@@ -49,5 +57,8 @@ Boss 从屏幕顶部缓慢飞入，入场期间不开火。整架机身进入顶
 使用 Node.js 20 或更高版本，首次运行前执行 `npm ci`。TypeScript 和 Playwright 仅用于开发检查。
 
 - `npm test` 离线检查场景、脚本、预制体和动画引用。
+- `npm run test:transition` 使用本机 Chrome 和本地临时 HTTP 服务测量 Web Mobile 调试构建。每次新建浏览器上下文，分别在 Login 出现后立即点击及停留 3 秒后点击，每组默认 3 次。可用 `PROFILES=network RUNS=1 npm run test:transition` 快速复测。支持 `GAME_BUILD` 与 `CHROME_PATH`。
+  - `local` 为本地直连，`network` 模拟下行 48 Mbps 和 50 ms 延迟，`mobile` 额外模拟 CPU 降速 4 倍。模拟结果用于同机对照，实际体验需在目标手机上验证。
+  - `startDrawMs` 从触摸结束计到 Start 首次触发 `EVENT_AFTER_DRAW`。`mediaMiB` 为此前完成下载的 PNG、WebP 与 WAV 响应正文总量，排除登录页 JPG、引擎和脚本。该指标与整个游戏的下载量不同。
 - `npm run typecheck` 对项目脚本执行严格类型检查。首次打开项目后，Creator 会生成所需的 `temp/tsconfig.cocos.json`。跳过引擎声明文件本身的检查。
 - `npm run test:game` 使用本机 Chrome 运行 Web Mobile 调试构建，检查登录、持续刷怪、三种敌机的击毁得分、顶栏、精英机和 Boss 的出场顺序、Boss 专属血条、巡航边界、连续齐射、中弹伤害、通关停刷、战机飞离、胜负结算、道具拾取和三种武器。还会检查设置面板的暂停与继续、静音、滑块调节、重开后的偏好，以及碰撞、动画、离屏销毁、无敌闪烁和结算。默认读取 `build/web-mobile`，可用 `GAME_BUILD` 指定构建目录，或用 `CHROME_PATH` 指定浏览器可执行文件。

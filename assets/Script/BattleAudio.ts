@@ -1,4 +1,4 @@
-import { _decorator, AudioClip, AudioSource, clamp, Component, sys } from 'cc';
+import { _decorator, AudioClip, AudioSource, clamp, Component, director, Director, isValid, resources, sys } from 'cc';
 import { Battlefield } from './Battlefield';
 import { PlayerWeapon } from './PlayerWeapon';
 const { ccclass, property, requireComponent } = _decorator;
@@ -30,6 +30,8 @@ export class BattleAudio extends Component {
 
     private musicVolume = 0;
     private musicPaused = false;
+    private firstFrameDrawn = false;
+    private loadingMusic = false;
     private source!: AudioSource;
     private soundOn = true;
     private level = BattleAudio.MAX_LEVEL;
@@ -62,6 +64,34 @@ export class BattleAudio extends Component {
         this.node.on(Battlefield.ENEMY_DEFEATED, this.playExplosion, this);
     }
 
+    protected start() {
+        director.once(Director.EVENT_AFTER_DRAW, this.afterFirstFrame, this);
+    }
+
+    protected onDestroy() {
+        director.off(Director.EVENT_AFTER_DRAW, this.afterFirstFrame, this);
+    }
+
+    private afterFirstFrame() {
+        this.firstFrameDrawn = true;
+        if (this.enabledInHierarchy) this.syncMusic();
+    }
+
+    private loadMusic() {
+        if (this.loadingMusic) return;
+        this.loadingMusic = true;
+        resources.load('Battle/battle-music', AudioClip, (error, clip) => {
+            if (!isValid(this, true) || !this.music) return;
+            this.loadingMusic = false;
+            if (error) {
+                console.warn('背景音乐加载失败', error);
+                return;
+            }
+            this.music.clip = clip;
+            if (this.enabledInHierarchy) this.syncMusic();
+        });
+    }
+
     protected onDisable() {
         this.music?.stop();
         this.weapon.node.off(PlayerWeapon.FIRED, this.playShot, this);
@@ -74,8 +104,12 @@ export class BattleAudio extends Component {
     }
 
     private syncMusic() {
-        if (!this.music) return;
-        if (!this.soundOn || this.musicPaused) this.music.pause();
+        if (!this.music || !this.firstFrameDrawn) return;
+        if (!this.soundOn || this.musicPaused) {
+            if (this.music.clip) this.music.pause();
+            return;
+        }
+        if (!this.music.clip) this.loadMusic();
         else if (!this.music.playing) this.music.play();
     }
 

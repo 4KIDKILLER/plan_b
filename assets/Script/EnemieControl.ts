@@ -1,4 +1,5 @@
-import { _decorator, clamp, Component, instantiate, Node, Prefab, UITransform } from 'cc';
+import { _decorator, assetManager, clamp, Component, director, Director, instantiate,
+    isValid, Node, Prefab, resources, UITransform } from 'cc';
 import { Battlefield } from './Battlefield';
 import { EnemyFlight } from './EnemyFlight';
 import { EnemieScoutControl } from './EnemieScoutControl';
@@ -8,23 +9,22 @@ const { ccclass, property } = _decorator;
 
 @ccclass('EnemieControl')
 export class EnemieControl extends Component {
+    static readonly BOSS_LOADING = 'boss-loading';
+
     readonly eliteScoreStep = 100;
     readonly bossScoreStep = 200;
 
     @property(Prefab)
     private scoutPrefab: Prefab | null = null;
 
-    @property(Prefab)
-    private elitePrefab: Prefab | null = null;
-
-    @property(Prefab)
-    private bossPrefab: Prefab | null = null;
-
     @property({ min: 0.01, tooltip: '侦察机生成间隔（秒）' })
     private scoutInterval = 1;
 
+    private elitePrefab: Prefab | null = null;
+    private bossPrefab: Prefab | null = null;
     private field!: Battlefield;
     private boss?: Node;
+    private waitingForBoss = false;
     private eliteCount = 0;
     private readonly templates = new Map<typeof EnemyFlight, Node>();
 
@@ -52,6 +52,7 @@ export class EnemieControl extends Component {
 
     protected start() {
         this.layoutEnemies('initial');
+        director.once(Director.EVENT_AFTER_DRAW, this.prepareEnemies, this);
         this.schedule(() => {
             if (!this.field.missionSucceeded && this.field.score < this.bossScoreStep) {
                 this.spawn(this.scoutPrefab, EnemieScoutControl);
@@ -60,7 +61,32 @@ export class EnemieControl extends Component {
     }
 
     protected onDestroy() {
+        director.off(Director.EVENT_AFTER_DRAW, this.prepareEnemies, this);
         for (const template of this.templates.values()) template.destroy();
+    }
+
+    // 首帧后独立准备两种敌机，优先满足精英机。限流但完成解析，避免出场时集中处理。
+    private prepareEnemies() {
+        if (!this.templates.has(EnemieEliteControl)) this.loadEnemy('Elite');
+        if (!this.templates.has(EnemieBossControl)) this.loadEnemy('Boss');
+    }
+
+    private loadEnemy(kind: 'Elite' | 'Boss', delay = 2) {
+        const path = 'Battle/Enemie' + kind;
+        const options = { preset: 'preload', priority: kind === 'Elite' ? 0 : -1, xhrTimeout: 15000, maxRetryCount: 1 };
+        assetManager.loadAny({ path, type: Prefab, bundle: resources.name }, options,
+            (error, prefab: Prefab) => {
+                if (!isValid(this, true) || this.field.missionSucceeded) return;
+                if (error) {
+                    console.warn(path + ' 加载失败，将重试', error);
+                    if (kind === 'Boss' && this.waitingForBoss) this.node.emit(EnemieControl.BOSS_LOADING, true);
+                    this.scheduleOnce(() => this.loadEnemy(kind, Math.min(delay * 2, 30)), delay);
+                } else if (kind === 'Elite') {
+                    this.elitePrefab = prefab;
+                } else {
+                    this.bossPrefab = prefab;
+                }
+            });
     }
 
     protected update() {
@@ -76,14 +102,19 @@ export class EnemieControl extends Component {
         if (this.boss?.isValid) return;
         const score = this.field.score;
         if (score >= this.bossScoreStep) {
+            if (!this.bossPrefab && !this.templates.has(EnemieBossControl)) {
+                if (!this.waitingForBoss) this.node.emit(EnemieControl.BOSS_LOADING, false);
+                this.waitingForBoss = true;
+                return;
+            }
+            this.waitingForBoss = false;
             this.boss = this.spawn(this.bossPrefab, EnemieBossControl);
             return;
         }
 
         if (score >= (this.eliteCount + 1) * this.eliteScoreStep) {
             const elite = this.spawn(this.elitePrefab, EnemieEliteControl)?.getComponent(EnemieEliteControl);
-            this.eliteCount++;
-            if (elite) elite.spawnOrder = this.eliteCount;
+            if (elite) elite.spawnOrder = ++this.eliteCount;
         }
     }
 
@@ -91,7 +122,8 @@ export class EnemieControl extends Component {
         const template = this.templates.get(type);
         const enemy = prefab ? instantiate(prefab) : template && instantiate(template);
         if (!enemy) {
-            console.error('未绑定敌机预制体，且没有可用的首波模板', type.name);
+            // 弱网下分数可能先达到阈值，等异步加载完成再出场。
+            if (type === EnemieScoutControl) console.error('未绑定侦察机预制体，且没有可用的首波模板');
             return;
         }
         if (type !== EnemieBossControl) this.place(enemy, 'spawn');

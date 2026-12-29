@@ -1,5 +1,6 @@
 {
   "platform": "web-mobile",
+  "md5Cache": true,
   "startScene": "d97122a5-3c20-4386-a5c8-d78753127075",
   "scenes": [
     {

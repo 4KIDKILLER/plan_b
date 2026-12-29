@@ -6,6 +6,7 @@ const read = path => JSON.parse(readFileSync(new URL('../' + path, import.meta.u
 const uuid = path => read(path + '.meta').uuid;
 const start = read('assets/Scenes/Start.scene');
 const enemies = ['Scout', 'Elite', 'Boss'];
+const enemyPath = kind => (kind === 'Scout' ? 'assets/Prefab/' : 'assets/resources/Battle/') + 'Enemie' + kind + '.prefab';
 
 // Creator 用压缩后的脚本 UUID 记录自定义组件，节点和组件之间用 __id__ 互相引用。
 function script(asset, name) {
@@ -53,7 +54,8 @@ test('战斗音乐独立循环，射击和爆炸仍使用原音效源', () => {
     const music = start[audio.music.__id__];
     assert.equal(music.__type__, 'cc.AudioSource');
     assert.equal(start[music.node.__id__]._parent.__id__, audio.node.__id__);
-    assert.equal(music._clip.__uuid__, uuid('assets/Audio/battle-music.wav'));
+    assert.equal(music._clip, null, '背景音乐不应阻塞 Start 首帧');
+    assert.ok(uuid('assets/resources/Battle/battle-music.wav'));
     assert.equal(music._loop, true);
     assert.equal(music._playOnAwake, false, '先读取本机静音设置再播放');
     assert.ok(music._volume > 0 && music._volume <= 1);
@@ -165,12 +167,13 @@ test('三种武器引用对应的激光预制体，弹体具备脚本、刚体�
     }
 });
 
-test('首波只有侦察机，三种敌机均绑定对应预制体', () => {
+test('Start 只绑定首波侦察机，特殊敌机与音乐按需加载', () => {
     const spawner = script(start, 'EnemieControl');
     assert.ok(Number.isFinite(spawner.scoutInterval) && spawner.scoutInterval > 0);
-    for (const kind of enemies) {
-        const prefab = spawner[kind.toLowerCase() + 'Prefab'];
-        assert.equal(prefab?.__uuid__, uuid(`assets/Prefab/Enemie${kind}.prefab`), kind);
+    assert.equal(spawner.scoutPrefab.__uuid__, uuid(enemyPath('Scout')));
+    const scene = JSON.stringify(start);
+    for (const file of [enemyPath('Elite'), enemyPath('Boss'), 'assets/resources/Battle/battle-music.wav']) {
+        assert.ok(!scene.includes(uuid(file)), file + ' 被直接引用');
     }
     const firstWave = start[spawner.node.__id__]._children.map(ref => start[ref.__id__]);
     assert.ok(firstWave.length > 0);
@@ -180,7 +183,7 @@ test('首波只有侦察机，三种敌机均绑定对应预制体', () => {
 });
 
 test('精英机绑定升级道具，道具具有图标和碰撞传感器', () => {
-    const elite = script(read('assets/Prefab/EnemieElite.prefab'), 'EnemieEliteControl');
+    const elite = script(read(enemyPath('Elite')), 'EnemieEliteControl');
     const path = 'assets/Prefab/WeaponUpgrade.prefab';
     assert.equal(elite.upgradePrefab.__uuid__, uuid(path));
     const prefab = read(path);
@@ -201,7 +204,7 @@ test('Boss 可获取玩家和顶栏位置，绑定独立的圆形传感器子弹
     assert.equal(topBar.__type__, 'cc.UITransform');
     assert.equal(topBar.node.__id__, status.node.__id__);
     assert.equal(start[status.targetBar.__id__]._active, false);
-    const boss = script(read('assets/Prefab/EnemieBoss.prefab'), 'EnemieBossControl');
+    const boss = script(read(enemyPath('Boss')), 'EnemieBossControl');
     const path = 'assets/Prefab/BossBullet.prefab';
     assert.equal(boss.bulletPrefab.__uuid__, uuid(path));
     assert.ok(boss.fireInterval > 0);
@@ -219,7 +222,7 @@ test('Boss 可获取玩家和顶栏位置，绑定独立的圆形传感器子弹
 for (const kind of enemies) {
     const name = 'Enemie' + kind;
     test(`${name} 血量和速度为正，具备飞行、受击和击毁动画`, () => {
-        const prefab = read(`assets/Prefab/${name}.prefab`);
+        const prefab = read(enemyPath(kind));
         const enemy = script(prefab, name + 'Control');
         assert.ok(enemy.hp > 0 && enemy.speed > 0);
         assert.equal(enemy.points, { Scout: 10, Elite: 50, Boss: 200 }[kind]);
